@@ -1,21 +1,39 @@
-import { Body, Controller, Post, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Body, HttpCode, HttpStatus, UseGuards, Req, Res } from '@nestjs/common';
 import { AuthService } from './auth.service';
+import { AuthGuard } from '@nestjs/passport';
+import type { Response } from 'express'; // <--- Si esto falla, asegúrate de tener instalado @types/express
 
 @Controller('auth')
 export class AuthController {
-  constructor(private authService: AuthService) {}
+  constructor(private readonly authService: AuthService) {}
 
+  // --- LOGIN TRADICIONAL ---
   @HttpCode(HttpStatus.OK)
-@Post('login')
-@HttpCode(HttpStatus.OK)
-signIn(@Body() signInDto: any) {
-  // 🔍 Mira tu terminal de NestJS cuando des clic en login:
-  console.log('Datos recibidos del Front:', signInDto); 
-  
-  // Si en la consola ves { email: '...', password: '...' }, usa:
-  return this.authService.signIn(signInDto.email, signInDto.password);
-  
-  // Si en la consola ves { email: '...', pass: '...' }, usa:
-  // return this.authService.signIn(signInDto.email, signInDto.pass);
-}
+  @Post('login')
+  async signIn(@Body() signInDto: any) {
+    return await this.authService.signIn(signInDto.email, signInDto.password);
+  }
+
+  // --- LOGIN CON GOOGLE ---
+  @Get('google')
+  @UseGuards(AuthGuard('google'))
+  async googleAuth(@Req() _req) {
+    // El Guard maneja la redirección a Google automáticamente
+  }
+
+  @Get('google/callback')
+  @UseGuards(AuthGuard('google'))
+  async googleAuthRedirect(@Req() req, @Res() res: Response) {
+    // 1. Datos del perfil de Google (inyectados por Passport)
+    const googleUser = req.user;
+    
+    // 2. Procesamos el login/registro en nuestro AuthService
+    const loginResult = await this.authService.signInGoogle(googleUser); 
+    
+    const token = loginResult.access_token;
+
+    // 3. Redirección final al frontend (Angular)
+    // El token se pasa por la URL para que el componente auth-callback lo capture
+    return res.redirect(`http://localhost:4200/auth-callback?token=${token}`);
+  }
 }

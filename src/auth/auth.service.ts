@@ -1,7 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { UsersService } from '../user/user.service';
 import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcrypt'; // <--- 1. Importar bcrypt
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class AuthService {
@@ -10,33 +10,53 @@ export class AuthService {
     private jwtService: JwtService
   ) {}
 
+  // --- LOGIN TRADICIONAL ---
   async signIn(email: string, pass: string) {
-    // Buscamos al usuario
     const user = await this.usersService.findOneByEmail(email);
 
-    // 1. Validar si el usuario existe
     if (!user) {
       console.error(`[Auth] Login fallido: El email ${email} no existe.`);
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
-    // 2. Validar la contraseña usando bcrypt
-    // bcrypt.compare toma (texto_plano, hash_de_db)
     const isMatch = await bcrypt.compare(pass, user.password);
-
     if (!isMatch) {
       console.error(`[Auth] Login fallido: Contraseña incorrecta para ${email}.`);
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
-    // 3. Generar el Payload
+    return this.generateToken(user);
+  }
+
+  // --- NUEVO: LOGIN CON GOOGLE (SIN CONTRASEÑA) ---
+  async signInGoogle(googleUser: any) {
+    // 1. Buscamos si el usuario ya existe en MySQL
+    let user = await this.usersService.findOneByEmail(googleUser.email);
+
+    // 2. Si NO existe, lo creamos automáticamente
+    if (!user) {
+      console.log(`[Auth] Registrando nuevo usuario de Google: ${googleUser.email}`);
+      // Asegúrate de que tu usersService tenga un método create o similar
+      user = await this.usersService.create({
+        email: googleUser.email,
+        name: googleUser.firstName,
+        password: '', // O un hash vacío, ya que entrará por Google
+        role: 'MEDICO',  // Rol por defecto
+      });
+    }
+
+    // 3. Generamos el token directamente
+    return this.generateToken(user);
+  }
+
+  // --- MÉTODO PRIVADO PARA GENERAR EL TOKEN (Para no repetir código) ---
+  private async generateToken(user: any) {
     const payload = { 
       sub: user.id, 
       email: user.email, 
       role: user.role 
     };
     
-    // 4. Retornar Token y datos del usuario
     return {
       access_token: await this.jwtService.signAsync(payload),
       user: {

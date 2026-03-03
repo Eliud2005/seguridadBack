@@ -4,6 +4,7 @@ import { AuthController } from './auth.controller';
 import { JwtModule } from '@nestjs/jwt';
 import { UsersModule } from '../user/user.module'; // Importante importar el módulo de usuario
 import { jwtConstants } from './constants';
+import { GoogleStrategy } from './strategies/google.strategy';
 @Module({
   imports: [
     UsersModule,
@@ -13,7 +14,7 @@ import { jwtConstants } from './constants';
       signOptions: { expiresIn: '1h' },
     }),
   ],
-  providers: [AuthService],
+  providers: [AuthService,GoogleStrategy],
   controllers: [AuthController],
   exports: [AuthService],
 })
