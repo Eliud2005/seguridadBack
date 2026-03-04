@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Body, HttpCode, HttpStatus, UseGuards, Req, Res } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AuthGuard } from '@nestjs/passport';
-import type { Response } from 'express'; // <--- Si esto falla, asegúrate de tener instalado @types/express
+import express from 'express';
 
 @Controller('auth')
 export class AuthController {
@@ -10,30 +10,31 @@ export class AuthController {
   // --- LOGIN TRADICIONAL ---
   @HttpCode(HttpStatus.OK)
   @Post('login')
-  async signIn(@Body() signInDto: any) {
-    return await this.authService.signIn(signInDto.email, signInDto.password);
+  async signIn(@Body() signInDto: any, @Req() req: express.Request) {
+    // Captura de IP para trazabilidad (Requisito WARN)
+    const clientIp = req.ip || req.headers['x-forwarded-for'] || '127.0.0.1';
+    
+    return await this.authService.signIn(
+      signInDto.email, 
+      signInDto.password, 
+      clientIp as string
+    );
   }
 
   // --- LOGIN CON GOOGLE ---
   @Get('google')
   @UseGuards(AuthGuard('google'))
-  async googleAuth(@Req() _req) {
-    // El Guard maneja la redirección a Google automáticamente
-  }
+  async googleAuth(@Req() _req) {}
 
   @Get('google/callback')
   @UseGuards(AuthGuard('google'))
-  async googleAuthRedirect(@Req() req, @Res() res: Response) {
-    // 1. Datos del perfil de Google (inyectados por Passport)
+  async googleAuthRedirect(@Req() req, @Res() res: express.Response) {
     const googleUser = req.user;
     
-    // 2. Procesamos el login/registro en nuestro AuthService
+    // El login de Google también genera un evento INFO
     const loginResult = await this.authService.signInGoogle(googleUser); 
-    
     const token = loginResult.access_token;
 
-    // 3. Redirección final al frontend (Angular)
-    // El token se pasa por la URL para que el componente auth-callback lo capture
     return res.redirect(`http://localhost:4200/auth-callback?token=${token}`);
   }
 }

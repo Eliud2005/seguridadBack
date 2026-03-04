@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Body, Param, Delete, UsePipes, ValidationPipe, ParseUUIDPipe, UseGuards } from '@nestjs/common';
-import { UsersService } from '../user/user.service';
+import { UsersService } from './user.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { AuthGuard } from '../auth/auth.guard';
 
@@ -10,9 +10,9 @@ export class UsersController {
   @Post()
   @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
   create(@Body() createUserDto: CreateUserDto) {
-    // Este método usa el DTO para validar que el email sea real y la password fuerte
     return this.usersService.create(createUserDto);
   }
+
   @UseGuards(AuthGuard)
   @Get()
   findAll() {
@@ -21,7 +21,6 @@ export class UsersController {
 
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string) {
-    // Usamos ParseUUIDPipe porque en tu schema.prisma definimos el ID como uuid()
     return this.usersService.findOne(id);
   }
 
